@@ -18,7 +18,8 @@ Console.WriteLine("  2 - Bài 2: Gắp & Đặt (Pick & Place)");
 Console.WriteLine("  3 - Bài 3: Băng Tải Phân Loại (Conveyor Sorter)");
 Console.WriteLine("  4 - Bài 4: Molding Inspection (2 Giá đỡ Y1/Y2 song song + Vision X)");
 Console.WriteLine("  5 - Bài 5: Molding Auto Line (Băng tải cặp Panel + Tay Robot + Vision)");
-Console.Write("Nhập lựa chọn (1/2/3/4/5): ");
+Console.WriteLine("  6 - Demo Inovance ImcApi (Bài 1 - Vitme bằng hàm IMC_* của Inovance)");
+Console.Write("Nhập lựa chọn (1/2/3/4/5/6): ");
 string? choice = Console.ReadLine()?.Trim();
 
 switch (choice)
@@ -37,6 +38,9 @@ switch (choice)
         break;
     case "5":
         RunMoldingAutoLineDemo(card);
+        break;
+    case "6":
+        RunInovanceVitmeDemo();
         break;
     default:
         RunVitmeDemo(card);
@@ -285,4 +289,81 @@ static void RunMoldingAutoLineDemo(MotionCard card)
     }
 
     Console.WriteLine("Hoàn tất chu kỳ Molding Auto Line (Bài 5)!");
+}
+
+static void RunInovanceVitmeDemo()
+{
+    Console.WriteLine("\n--- Demo Inovance EtherCAT ImcApi (Bài 1 - Trục Vitme) ---");
+
+    int cardsNum = 0;
+    uint ret = Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_GetCardsNum(ref cardsNum);
+    Console.WriteLine($"IMC_GetCardsNum -> ret={ret}, cardsNum={cardsNum}");
+
+    ulong cardHandle = 0;
+    ret = Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_OpenCard(0, ref cardHandle, 1);
+    if (ret != Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.EXE_SUCCESS)
+    {
+        Console.WriteLine($"IMC_OpenCard thất bại: 0x{ret:X}");
+        return;
+    }
+
+    try
+    {
+        // Đảm bảo mô phỏng chọn Bài 1 (Vitme 1 trục)
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcSimConfig.SelectMachine(
+            cardHandle, MachineSimulation.ControlLibrary.SimulatedMachine.VitmeSingleAxis);
+
+        uint masterSts = 0;
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_GetECATMasterSts(cardHandle, ref masterSts);
+        Console.WriteLine($"EtherCAT Master Status = {masterSts} (6 = OP)");
+
+        // Servo ON trục 0
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_AxServoOn(cardHandle, 0, 1);
+
+        // Homing về 0
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_StartEcatAxCSPHoming(
+            cardHandle, 0, 17, 1, 1, 60.0, 20.0, 300.0, 0.0);
+        short homeSts = 0;
+        for (int i = 0; i < 60; i++)
+        {
+            Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_GetHomingStatus(cardHandle, 0, ref homeSts);
+            if (homeSts == Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.HOME_SUCESS) break;
+            Thread.Sleep(50);
+        }
+        Console.WriteLine($"Homing status = {homeSts}");
+
+        // Thiết lập vận tốc PTP (mm/s, mm/s^2 khi Equiv = 1) và chạy đến 180 mm
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_SetSingleAxMvPara(
+            cardHandle, 0, 100.0, 500.0, 500.0);
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_StartPtpMove(
+            cardHandle, 0, 180.0, 0);
+
+        int[] sts = new int[1];
+        double[] enc = new double[1];
+        for (int i = 0; i < 80; i++)
+        {
+            Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_GetAxSts(cardHandle, 0, sts, 1);
+            Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_GetAxEncPos(cardHandle, 0, enc, 1);
+            if (((uint)sts[0] & Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.AX_BUSY_BIT) == 0 &&
+                ((uint)sts[0] & Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.AX_ARRIVE_BIT) != 0)
+            {
+                break;
+            }
+            Thread.Sleep(50);
+        }
+        Console.WriteLine($"Vị trí hiện tại (IMC_GetAxEncPos) = {enc[0]:F2} mm");
+
+        // Bật/đọc DO 0 và tắt Servo
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_SetEcatDoBit(cardHandle, 0, 1);
+        short diVal = 0;
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_GetEcatDiBit(cardHandle, 0, ref diVal);
+        Console.WriteLine($"DO0 set=1, DI0={diVal}");
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_SetEcatDoBit(cardHandle, 0, 0);
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_AxServoOff(cardHandle, 0, 1);
+    }
+    finally
+    {
+        Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi.ImcApi.IMC_CloseCard(cardHandle);
+        Console.WriteLine("Đã đóng card Inovance mô phỏng.");
+    }
 }

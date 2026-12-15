@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MachineSimulation.SDK\MachineSimulation.SDK.csproj" />
+    <ProjectReference Include="..\..\src\MachineSimulation.Vendor.Inovance\MachineSimulation.Vendor.Inovance.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

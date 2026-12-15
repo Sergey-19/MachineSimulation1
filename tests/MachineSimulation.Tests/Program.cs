@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using MachineSimulation.ControlLibrary;
 using MachineSimulation.Core;
+using Inovance.InoMotionCotrollerShop.InoServiceContract.EtherCATConfigApi;
 
 int passed = 0;
 int failed = 0;
@@ -348,6 +349,110 @@ RunWithPipeServer((pipeName, engine) =>
         "MoldingAutoLineController Robot_Unload_Stage_To_Output(1) succeeds");
     var snap = engine.GetSnapshot();
     Assert(snap.GoodCount + snap.NgCount == 2, $"MoldingAutoLineController inspected 2 panels on Stage 1 (total={snap.GoodCount + snap.NgCount})");
+});
+
+// 12. Inovance EtherCAT ImcApi Vendor Shim tests
+RunWithPipeServer((pipeName, engine) =>
+{
+    ImcSimConfig.PipeName = pipeName;
+    try
+    {
+        int cardsNum = 0;
+        Assert(ImcApi.IMC_GetCardsNum(ref cardsNum) == ImcApi.EXE_SUCCESS && cardsNum == 1,
+            $"IMC_GetCardsNum returns EXE_SUCCESS and cardsNum={cardsNum}");
+
+        ulong handle = 0;
+        Assert(ImcApi.IMC_OpenCard(0, ref handle, 1) == ImcApi.EXE_SUCCESS && handle != 0,
+            $"IMC_OpenCard returns valid handle={handle}");
+
+        try
+        {
+            uint masterSts = 0;
+            Assert(ImcApi.IMC_GetECATMasterSts(handle, ref masterSts) == ImcApi.EXE_SUCCESS && masterSts == ImcApi.EC_MASTER_OP,
+                $"IMC_GetECATMasterSts returns EC_MASTER_OP ({masterSts})");
+
+            ImcApi.TRsouresNum res = default;
+            Assert(ImcApi.IMC_GetCardResource(handle, ref res) == ImcApi.EXE_SUCCESS && res.axNum >= 1,
+                $"IMC_GetCardResource reports axes={res.axNum}");
+
+            ImcSimConfig.SelectMachine(handle, SimulatedMachine.VitmeSingleAxis);
+
+            Assert(ImcApi.IMC_AxServoOn(handle, 0, 1) == ImcApi.EXE_SUCCESS, "IMC_AxServoOn(0) succeeds");
+
+            int[] sts = new int[1];
+            Assert(ImcApi.IMC_GetAxSts(handle, 0, sts, 1) == ImcApi.EXE_SUCCESS &&
+                   (((uint)sts[0] & ImcApi.AX_SVON_BIT) != 0),
+                "IMC_GetAxSts sets AX_SVON_BIT after ServoOn");
+
+            Assert(ImcApi.IMC_StartEcatAxCSPHoming(handle, 0, 17, 1, 1, 60.0, 20.0, 300.0, 0.0) == ImcApi.EXE_SUCCESS,
+                "IMC_StartEcatAxCSPHoming(0) succeeds");
+
+            short homeSts = 0;
+            for (int i = 0; i < 60; i++)
+            {
+                ImcApi.IMC_GetHomingStatus(handle, 0, ref homeSts);
+                if (homeSts == ImcApi.HOME_SUCESS) break;
+                Thread.Sleep(30);
+            }
+            Assert(homeSts == ImcApi.HOME_SUCESS, $"IMC_GetHomingStatus reached HOME_SUCESS ({homeSts})");
+
+            Assert(ImcApi.IMC_SetSingleAxMvPara(handle, 0, 120.0, 500.0, 500.0) == ImcApi.EXE_SUCCESS,
+                "IMC_SetSingleAxMvPara succeeds");
+            Assert(ImcApi.IMC_StartPtpMove(handle, 0, 150.0, 0) == ImcApi.EXE_SUCCESS,
+                "IMC_StartPtpMove(0 -> 150.0 mm) succeeds");
+
+            for (int i = 0; i < 80; i++)
+            {
+                ImcApi.IMC_GetAxSts(handle, 0, sts, 1);
+                if (((uint)sts[0] & ImcApi.AX_BUSY_BIT) == 0) break;
+                Thread.Sleep(30);
+            }
+
+            double[] enc = new double[1];
+            Assert(ImcApi.IMC_GetAxEncPos(handle, 0, enc, 1) == ImcApi.EXE_SUCCESS && Math.Abs(enc[0] - 150.0) < 0.5,
+                $"IMC_GetAxEncPos reached {enc[0]:F2} mm");
+
+            // Test unit conversion with IMC_SetAxEquiv (1000 pulses/mm)
+            Assert(ImcApi.IMC_SetAxEquiv(handle, 0, new[] { 1000.0 }, 1) == ImcApi.EXE_SUCCESS, "IMC_SetAxEquiv(1000) succeeds");
+            Assert(ImcApi.IMC_SetSingleAxMvPara(handle, 0, 120.0, 500.0, 500.0) == ImcApi.EXE_SUCCESS,
+                "IMC_SetSingleAxMvPara(120 pulse/ms) succeeds");
+            Assert(ImcApi.IMC_StartPtpMove(handle, 0, 200000.0, 0) == ImcApi.EXE_SUCCESS,
+                "IMC_StartPtpMove(200000 pulses = 200 mm) succeeds");
+
+            for (int i = 0; i < 80; i++)
+            {
+                ImcApi.IMC_GetAxSts(handle, 0, sts, 1);
+                if (((uint)sts[0] & ImcApi.AX_BUSY_BIT) == 0) break;
+                Thread.Sleep(30);
+            }
+            Assert(ImcApi.IMC_GetAxEncPos(handle, 0, enc, 1) == ImcApi.EXE_SUCCESS && Math.Abs(enc[0] - 200000.0) < 500.0,
+                $"IMC_GetAxEncPos in pulses reached {enc[0]:F0}");
+            ImcApi.IMC_SetAxEquiv(handle, 0, new[] { 1.0 }, 1);
+
+            // Jog start & stop
+            Assert(ImcApi.IMC_StartJogMove(handle, 0, -60.0) == ImcApi.EXE_SUCCESS, "IMC_StartJogMove(-60) succeeds");
+            Thread.Sleep(150);
+            Assert(ImcApi.IMC_AxMoveStop(handle, 0, 0) == ImcApi.EXE_SUCCESS, "IMC_AxMoveStop succeeds");
+
+            // Ecat DO / DI
+            Assert(ImcApi.IMC_SetEcatDoBit(handle, 0, 1) == ImcApi.EXE_SUCCESS, "IMC_SetEcatDoBit(0, 1) succeeds");
+            short doVal = 0;
+            Assert(ImcApi.IMC_GetEcatDoBit(handle, 0, ref doVal) == ImcApi.EXE_SUCCESS && doVal == 1, $"IMC_GetEcatDoBit(0) reads back {doVal}");
+            short diVal = 0;
+            Assert(ImcApi.IMC_GetEcatDiBit(handle, 2, ref diVal) == ImcApi.EXE_SUCCESS, "IMC_GetEcatDiBit(2) succeeds");
+            Assert(ImcApi.IMC_SetEcatDoBit(handle, 0, 0) == ImcApi.EXE_SUCCESS, "IMC_SetEcatDoBit(0, 0) succeeds");
+
+            Assert(ImcApi.IMC_AxServoOff(handle, 0, 1) == ImcApi.EXE_SUCCESS, "IMC_AxServoOff(0) succeeds");
+        }
+        finally
+        {
+            Assert(ImcApi.IMC_CloseCard(handle) == ImcApi.EXE_SUCCESS, "IMC_CloseCard succeeds");
+        }
+    }
+    finally
+    {
+        ImcSimConfig.PipeName = "MachineSimulationPipe";
+    }
 });
 
 Console.WriteLine($"\nSummary: {passed} passed, {failed} failed.");

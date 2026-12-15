@@ -303,6 +303,12 @@ public sealed class MachineController : IDisposable
     public bool Write_DO(int channel, bool value) =>
         SendBool(new WireRequest { Command = WireCommand.WriteDO, Channel = channel, BitValue = value });
 
+    internal WireSnapshot? GetSnapshotInternal()
+    {
+        var res = SendInternal(new WireRequest { Command = WireCommand.GetSnapshot });
+        return res.Success ? res.Snapshot : null;
+    }
+
     // ---- IPC Transport ----
 
     private bool SendBool(WireRequest req) => SendInternal(req).Success;
@@ -390,5 +396,38 @@ public sealed class MachineController : IDisposable
         public string Message { get; set; } = string.Empty;
         public double NumericValue { get; set; }
         public bool BoolValue { get; set; }
+        public WireSnapshot? Snapshot { get; set; }
+    }
+
+    internal sealed class WireSnapshot
+    {
+        public int ActiveMachine { get; set; }
+        public bool EStopActive { get; set; }
+        public List<WireAxis> Axes { get; set; } = new();
+        public List<WireIo> DigitalInputs { get; set; } = new();
+        public List<WireIo> DigitalOutputs { get; set; } = new();
+    }
+
+    internal sealed class WireAxis
+    {
+        public int AxisIndex { get; set; }
+        public double PositionMm { get; set; }
+        public double TargetMm { get; set; }
+        public double MinMm { get; set; }
+        public double MaxMm { get; set; }
+        public double VelocityMmPerSec { get; set; }
+        public bool IsServoOn { get; set; }
+        public bool IsMoving { get; set; }
+        public bool IsHomed { get; set; }
+        public int AlarmCode { get; set; }
+        public bool HomeSensor { get; set; }
+        public bool NegLimitSensor { get; set; }
+        public bool PosLimitSensor { get; set; }
+    }
+
+    internal sealed class WireIo
+    {
+        public int Channel { get; set; }
+        public bool Value { get; set; }
     }
 }

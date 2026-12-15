@@ -9,5 +9,6 @@
     <ProjectReference Include="..\..\src\MachineSimulation.Core\MachineSimulation.Core.csproj" />
     <ProjectReference Include="..\..\src\MachineSimulation.SDK\MachineSimulation.SDK.csproj" />
     <ProjectReference Include="..\..\src\MachineSimulation.ControlLibrary\MachineSimulation.ControlLibrary.csproj" />
+    <ProjectReference Include="..\..\src\MachineSimulation.Vendor.Inovance\MachineSimulation.Vendor.Inovance.csproj" />
   </ItemGroup>
 </Project>
