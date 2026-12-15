@@ -1,0 +1,319 @@
+<Window x:Class="MachineSimulation.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MachineSimulation - Industrial Automation Trainer (2D)"
+        Height="780" Width="1280" MinWidth="1050" MinHeight="680"
+        Background="#0F172A" Foreground="#E2E8F0">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Top Header Bar -->
+        <Border Grid.Row="0" Background="#1E293B" CornerRadius="6" Padding="12,8" Margin="0,0,0,10">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="PipeStatusBadge" Background="#334155" CornerRadius="4" Padding="10,5" Margin="0,0,10,0">
+                        <TextBlock x:Name="PipeStatusText" Text="IPC Pipe: Listening (0 clients)" FontSize="12" Foreground="#94A3B8"/>
+                    </Border>
+                    <Button x:Name="BtnReset" Content="Reset Machine" Click="BtnReset_Click"
+                            Background="#334155" Foreground="White" Padding="12,6" Margin="0,0,8,0" BorderThickness="0" Cursor="Hand"/>
+                    <ToggleButton x:Name="BtnEStop" Content="E-STOP" Click="BtnEStop_Click"
+                                  Background="#DC2626" Foreground="White" FontWeight="Bold" Padding="16,6" BorderThickness="0" Cursor="Hand"/>
+                </StackPanel>
+
+                <StackPanel Orientation="Vertical">
+                    <TextBlock Text="MachineSimulation — 2D PC-Control Training Platform" FontSize="17" FontWeight="Bold" Foreground="#F8FAFC"/>
+                    <TextBlock x:Name="TxtStatusBanner" Text="Ready" FontSize="12" Foreground="#38BDF8" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Content -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2.2*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="1.1*" MinWidth="340"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: Machine Tabs + 2D Canvas + Manual Controls -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TabControl x:Name="MachineTabs" SelectionChanged="MachineTabs_SelectionChanged"
+                            Background="#1E293B" BorderBrush="#334155" Foreground="#E2E8F0">
+                    <TabItem Header="Bài 1: Trục Vitme Đơn">
+                        <Grid Background="#181C24">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Margin="12,8" Foreground="#94A3B8" FontSize="12"
+                                       Text="Bài tập: Servo_On(0) -> Home(0) -> Move_Jog_Plus(0, 200) hoặc Move_Abs(0, 100, 80) và kiểm tra cảm biến DI 0..4."/>
+                            <Canvas x:Name="CanvasVitme" Grid.Row="1" ClipToBounds="True"/>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Bài 2: Gắp &amp; Đặt (Pick &amp; Place)">
+                        <Grid Background="#181C24">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Margin="12,8" Foreground="#94A3B8" FontSize="12"
+                                       Text="Bài tập: Pick tại X=60, Z=120 (Write_DO(0, true) hút phôi) -> nâng Z=0 -> Place tại X=320, Z=120 (Write_DO(0, false))."/>
+                            <Canvas x:Name="CanvasPickPlace" Grid.Row="1" ClipToBounds="True"/>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Bài 3: Băng Tải Phân Loại">
+                        <Grid Background="#181C24">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Margin="12,8" Foreground="#94A3B8" FontSize="12"
+                                       Text="Bài tập: Bật băng tải Write_DO(0, true). Khi DI1 &amp; DI2 (NG) bật -> đẩy xi lanh Write_DO(1, true) chờ DI4 -> thu về."/>
+                            <Canvas x:Name="CanvasConveyor" Grid.Row="1" ClipToBounds="True"/>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Bài 4: Molding Inspection">
+                        <Grid Background="#181C24">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Margin="12,6" Foreground="#94A3B8" FontSize="11.5"
+                                       Text="Molding Inspection: Nhấn đồng thời BTN 1+2 để đưa Giá đỡ 1 (JIG #1,#2) vào kiểm tra; nhấn BTN 2+3 để đưa Giá đỡ 2 (JIG #3,#4) vào song song."/>
+                            <Canvas x:Name="CanvasMolding" Grid.Row="1" ClipToBounds="True"/>
+
+                            <!-- Molding Operator Controls, SPEC & JIG Results -->
+                            <Border Grid.Row="2" Background="#0F172A" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="10,8">
+                                <StackPanel>
+                                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="Nút vận hành:" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="11.5" FontWeight="SemiBold"/>
+                                        <ToggleButton x:Name="BtnMolding1" Content="BTN 1" Click="BtnMoldingBtn_Click" Tag="0" Padding="8,3" Margin="0,0,4,0" Background="#15803D" Foreground="White" BorderThickness="0" FontSize="11"/>
+                                        <ToggleButton x:Name="BtnMolding2" Content="BTN 2" Click="BtnMoldingBtn_Click" Tag="1" Padding="8,3" Margin="0,0,4,0" Background="#15803D" Foreground="White" BorderThickness="0" FontSize="11"/>
+                                        <ToggleButton x:Name="BtnMolding3" Content="BTN 3" Click="BtnMoldingBtn_Click" Tag="2" Padding="8,3" Margin="0,0,10,0" Background="#15803D" Foreground="White" BorderThickness="0" FontSize="11"/>
+
+                                        <Button Content="Nhấn BTN 1+2 (Giá đỡ 1)" Click="BtnMolding12_Click" Padding="9,3" Margin="0,0,4,0" Background="#16A34A" Foreground="White" BorderThickness="0" FontSize="11" FontWeight="SemiBold"/>
+                                        <Button Content="Nhấn BTN 2+3 (Giá đỡ 2)" Click="BtnMolding23_Click" Padding="9,3" Margin="0,0,10,0" Background="#0D9488" Foreground="White" BorderThickness="0" FontSize="11" FontWeight="SemiBold"/>
+
+                                        <Button Content="Nạp Panel (4 JIG)" Click="BtnMoldingLoad_Click" Padding="8,3" Margin="0,0,4,0" Background="#2563EB" Foreground="White" BorderThickness="0" FontSize="11"/>
+                                        <Button Content="Nạp kèm NG" Click="BtnMoldingLoadNg_Click" Padding="8,3" Margin="0,0,4,0" Background="#B45309" Foreground="White" BorderThickness="0" FontSize="11"/>
+                                        <Button Content="Lấy hàng ra" Click="BtnMoldingUnload_Click" Padding="8,3" Background="#475569" Foreground="White" BorderThickness="0" FontSize="11"/>
+                                    </WrapPanel>
+
+                                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="SPEC Đường Keo (mm):" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="11.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Cao Min:" Foreground="#CBD5E1" VerticalAlignment="Center" FontSize="11" Margin="0,0,4,0"/>
+                                        <TextBox x:Name="TxtSpecHMin" Text="0.38" Width="46" Background="#1E293B" Foreground="White" BorderBrush="#475569" Padding="3,1" Margin="0,0,8,0" FontSize="11"/>
+                                        <TextBlock Text="Max:" Foreground="#CBD5E1" VerticalAlignment="Center" FontSize="11" Margin="0,0,4,0"/>
+                                        <TextBox x:Name="TxtSpecHMax" Text="0.52" Width="46" Background="#1E293B" Foreground="White" BorderBrush="#475569" Padding="3,1" Margin="0,0,12,0" FontSize="11"/>
+
+                                        <TextBlock Text="Rộng Min:" Foreground="#CBD5E1" VerticalAlignment="Center" FontSize="11" Margin="0,0,4,0"/>
+                                        <TextBox x:Name="TxtSpecWMin" Text="1.00" Width="46" Background="#1E293B" Foreground="White" BorderBrush="#475569" Padding="3,1" Margin="0,0,8,0" FontSize="11"/>
+                                        <TextBlock Text="Max:" Foreground="#CBD5E1" VerticalAlignment="Center" FontSize="11" Margin="0,0,4,0"/>
+                                        <TextBox x:Name="TxtSpecWMax" Text="1.40" Width="46" Background="#1E293B" Foreground="White" BorderBrush="#475569" Padding="3,1" Margin="0,0,8,0" FontSize="11"/>
+                                        <Button Content="Áp dụng SPEC" Click="BtnApplySpec_Click" Padding="8,2" Background="#7C3AED" Foreground="White" BorderThickness="0" FontSize="11"/>
+                                    </WrapPanel>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="#1E293B" CornerRadius="4" Padding="6,4" Margin="0,0,4,0">
+                                            <TextBlock x:Name="TxtJig1Result" Text="JIG #1: Chờ" FontSize="11" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                        </Border>
+                                        <Border Grid.Column="1" Background="#1E293B" CornerRadius="4" Padding="6,4" Margin="0,0,4,0">
+                                            <TextBlock x:Name="TxtJig2Result" Text="JIG #2: Chờ" FontSize="11" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                        </Border>
+                                        <Border Grid.Column="2" Background="#1E293B" CornerRadius="4" Padding="6,4" Margin="0,0,4,0">
+                                            <TextBlock x:Name="TxtJig3Result" Text="JIG #3: Chờ" FontSize="11" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                        </Border>
+                                        <Border Grid.Column="3" Background="#1E293B" CornerRadius="4" Padding="6,4">
+                                            <TextBlock x:Name="TxtJig4Result" Text="JIG #4: Chờ" FontSize="11" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Bài 5: Molding Auto Line">
+                        <Grid Background="#181C24">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Margin="12,6" Foreground="#94A3B8" FontSize="11.5"
+                                       Text="Nâng cấp Bài 4: Băng tải cấp từng cặp panel -> Tay Robot gắp vào JIG #1/#2 &amp; #3/#4 (song song) -> Vision X đo SPEC -> Robot trả ra băng tải nhận."/>
+                            <Canvas x:Name="CanvasMoldingAuto" Grid.Row="1" ClipToBounds="True"/>
+
+                            <Border Grid.Row="2" Background="#0F172A" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="10,8">
+                                <StackPanel>
+                                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <Button x:Name="BtnAutoLineToggle" Content="Tạm dừng Auto Line" Click="BtnAutoLineToggle_Click"
+                                                Padding="10,3" Margin="0,0,6,0" Background="#16A34A" Foreground="White" BorderThickness="0" FontSize="11" FontWeight="SemiBold"/>
+                                        <Button Content="Cấp cặp Panel (OK)" Click="BtnAutoLineSpawnOk_Click"
+                                                Padding="9,3" Margin="0,0,6,0" Background="#2563EB" Foreground="White" BorderThickness="0" FontSize="11"/>
+                                        <Button Content="Cấp cặp Panel (có NG)" Click="BtnAutoLineSpawnNg_Click"
+                                                Padding="9,3" Margin="0,0,12,0" Background="#B45309" Foreground="White" BorderThickness="0" FontSize="11"/>
+
+                                        <TextBlock Text="SPEC Cao:" Foreground="#CBD5E1" VerticalAlignment="Center" FontSize="11" Margin="0,0,4,0"/>
+                                        <TextBox x:Name="TxtAutoSpecHMin" Text="0.38" Width="44" Background="#1E293B" Foreground="White" BorderBrush="#475569" Padding="3,1" Margin="0,0,4,0" FontSize="11"/>
+                                        <TextBox x:Name="TxtAutoSpecHMax" Text="0.52" Width="44" Background="#1E293B" Foreground="White" BorderBrush="#475569" Padding="3,1" Margin="0,0,10,0" FontSize="11"/>
+                                        <TextBlock Text="Rộng:" Foreground="#CBD5E1" VerticalAlignment="Center" FontSize="11" Margin="0,0,4,0"/>
+                                        <TextBox x:Name="TxtAutoSpecWMin" Text="1.00" Width="44" Background="#1E293B" Foreground="White" BorderBrush="#475569" Padding="3,1" Margin="0,0,4,0" FontSize="11"/>
+                                        <TextBox x:Name="TxtAutoSpecWMax" Text="1.40" Width="44" Background="#1E293B" Foreground="White" BorderBrush="#475569" Padding="3,1" Margin="0,0,6,0" FontSize="11"/>
+                                        <Button Content="Áp dụng SPEC" Click="BtnAutoApplySpec_Click" Padding="8,2" Background="#7C3AED" Foreground="White" BorderThickness="0" FontSize="11"/>
+                                    </WrapPanel>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="#1E293B" CornerRadius="4" Padding="6,4" Margin="0,0,4,0">
+                                            <TextBlock x:Name="TxtAutoJig1Result" Text="JIG #1: Trống" FontSize="11" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                        </Border>
+                                        <Border Grid.Column="1" Background="#1E293B" CornerRadius="4" Padding="6,4" Margin="0,0,4,0">
+                                            <TextBlock x:Name="TxtAutoJig2Result" Text="JIG #2: Trống" FontSize="11" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                        </Border>
+                                        <Border Grid.Column="2" Background="#1E293B" CornerRadius="4" Padding="6,4" Margin="0,0,4,0">
+                                            <TextBlock x:Name="TxtAutoJig3Result" Text="JIG #3: Trống" FontSize="11" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                        </Border>
+                                        <Border Grid.Column="3" Background="#1E293B" CornerRadius="4" Padding="6,4">
+                                            <TextBlock x:Name="TxtAutoJig4Result" Text="JIG #4: Trống" FontSize="11" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+
+                <!-- Quick Manual Test Bar -->
+                <Border Grid.Row="1" Background="#1E293B" CornerRadius="6" Padding="10" Margin="0,10,0,0">
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Test nhanh (UI):" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold"/>
+                        <Button Content="Servo On (All)" Click="BtnServoOnAll_Click" Padding="10,4" Margin="0,0,6,0" Background="#2563EB" Foreground="White" BorderThickness="0"/>
+                        <Button Content="Home (Axis 0)" Click="BtnHome0_Click" Padding="10,4" Margin="0,0,6,0" Background="#334155" Foreground="White" BorderThickness="0"/>
+                        <Button Content="Jog -50mm" Click="BtnJogMinus50_Click" Padding="10,4" Margin="0,0,6,0" Background="#334155" Foreground="White" BorderThickness="0"/>
+                        <Button Content="Jog +50mm" Click="BtnJogPlus50_Click" Padding="10,4" Margin="0,0,6,0" Background="#334155" Foreground="White" BorderThickness="0"/>
+                        <Button Content="Jog +200mm" Click="BtnJogPlus200_Click" Padding="10,4" Margin="0,0,6,0" Background="#0D9488" Foreground="White" BorderThickness="0"/>
+                        <Button Content="Cấp phôi / Action" Click="BtnCustomAction_Click" Padding="10,4" Margin="6,0,0,0" Background="#7C3AED" Foreground="White" BorderThickness="0"/>
+                    </WrapPanel>
+                </Border>
+            </Grid>
+
+            <!-- Right: Axes, I/O Monitor, API Log -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="150"/>
+                </Grid.RowDefinitions>
+
+                <!-- Axes Status -->
+                <Border Grid.Row="0" Background="#1E293B" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="TRẠNG THÁI TRỤC (AXES)" FontWeight="Bold" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,6"/>
+                        <ItemsControl x:Name="AxesList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#0F172A" CornerRadius="4" Padding="8,5" Margin="0,0,0,4">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PositionText}" FontWeight="Bold" Foreground="#FACC15" FontFamily="Consolas"/>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12"/>
+                                                <TextBlock Text="{Binding StateText}" FontSize="11" Foreground="#94A3B8"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Digital Inputs (Sensors) -->
+                <Border Grid.Row="1" Background="#1E293B" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="DIGITAL INPUTS (CẢM BIẾN - DI)" FontWeight="Bold" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,6"/>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="DiList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#0F172A" CornerRadius="4" Padding="6,4" Margin="0,0,0,3">
+                                            <DockPanel>
+                                                <Ellipse DockPanel.Dock="Left" Width="11" Height="11" Fill="{Binding LedBrush}" Margin="0,0,8,0"/>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding StateLabel}" FontSize="11" FontFamily="Consolas" Foreground="{Binding LedBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding DisplayLabel}" FontSize="11.5" ToolTip="{Binding Description}" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+
+                <!-- Digital Outputs (Click to Toggle for Testing) -->
+                <Border Grid.Row="2" Background="#1E293B" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="DIGITAL OUTPUTS (CƠ CẤU CHẤP HÀNH - DO)" FontWeight="Bold" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,6"/>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="DoList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#0F172A" CornerRadius="4" Padding="6,4" Margin="0,0,0,3">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="{Binding ToggleText}" Tag="{Binding Channel}"
+                                                        Click="BtnToggleDo_Click" Padding="8,2" FontSize="11"
+                                                        Background="#334155" Foreground="White" BorderThickness="0" Cursor="Hand"/>
+                                                <Ellipse DockPanel.Dock="Left" Width="11" Height="11" Fill="{Binding LedBrush}" Margin="0,0,8,0"/>
+                                                <TextBlock Text="{Binding DisplayLabel}" FontSize="11.5" ToolTip="{Binding Description}" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+
+                <!-- API Call Log -->
+                <Border Grid.Row="3" Background="#1E293B" CornerRadius="6" Padding="10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="API CALL LOG (TỪ CHƯƠNG TRÌNH C#)" FontWeight="Bold" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                        <ListBox x:Name="ApiLogList" Grid.Row="1" Background="#0F172A" Foreground="#34D399"
+                                 FontFamily="Consolas" FontSize="11" BorderThickness="0"/>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
